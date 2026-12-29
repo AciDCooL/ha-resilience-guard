@@ -1,0 +1,74 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HA Resilience Guard instellen",
+        "description": "Controleert continu automatiseringen, template-sensoren en opstartgedrag op kwetsbaarheid voor unavailable/unknown states en Home Assistant-herstarts.",
+        "data": {
+          "repair_mode": "Repairs-modus",
+          "startup_delay": "Wachttijd na opstarten voor runtime-check (seconden)",
+          "scan_interval_hours": "Periodiek audit-interval (uren)",
+          "ignore_entities": "Genegeerde entiteiten (komma-gescheiden)"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "HA Resilience Guard is al geconfigureerd."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HA Resilience Guard opties",
+        "data": {
+          "repair_mode": "Repairs-modus",
+          "startup_delay": "Wachttijd na opstarten voor runtime-check (seconden)",
+          "scan_interval_hours": "Periodiek audit-interval (uren)",
+          "ignore_entities": "Genegeerde entiteiten (komma-gescheiden)"
+        }
+      }
+    }
+  },
+  "issues": {
+    "rule_tpl_01": {
+      "title": "TPL_01: {count} template-sensor(en) met state_class zonder availability",
+      "description": "Template-sensoren met `state_class` maar zonder `availability:` kunnen bij herstarts/reloads valse `0.0`-pieken in History of het Energy Dashboard veroorzaken.\n\n{items}"
+    },
+    "rule_tpl_02": {
+      "title": "TPL_02: {count} gebruikte template binary_sensor(en) zonder availability",
+      "description": "Deze template binary_sensors worden in automatiseringen gebruikt maar hebben geen `availability:`, waardoor ze bij opstarten kort `off` worden en een valse `off -> on` trigger kunnen afvuren.\n\n{items}"
+    },
+    "rule_tpl_03": {
+      "title": "TPL_03: {count} template-sensor(en) met float(0)/int(0) zonder availability",
+      "description": "Deze template-sensoren vallen stil terug op `0` wanneer bron-entiteiten `unavailable` zijn.\n\n{items}"
+    },
+    "rule_aut_01": {
+      "title": "AUT_01: {count} automatisering(en) zonder unavailable/unknown trigger-guard",
+      "description": "Deze automatiseringen hebben `state`-triggers zonder `from:` of `not_from: ['unavailable', 'unknown']`, wat fantoom-triggers bij reloads/herstarts kan geven.\n\n{items}"
+    },
+    "rule_aut_02": {
+      "title": "AUT_02: {count} meldings-automatisering(en) gevoelig voor valse herstartmeldingen",
+      "description": "Deze meldings-automatiseringen triggeren op `off -> on` of `on -> off` zonder controle op minimale voorafgaande duur of HA-uptime.\n\n{items}"
+    },
+    "rule_aut_03": {
+      "title": "AUT_03: {count} hardware-automatisering(en) met onbeschermde choose/default",
+      "description": "Deze hardware-automatiseringen hebben een `choose:` + `default:` tak zonder conditie-check dat kritieke sensoren niet `unavailable`/`unknown` zijn.\n\n{items}"
+    },
+    "rule_rst_01": {
+      "title": "RST_01: {count} automatisering(en) met lange delay of wait_for_trigger",
+      "description": "Lange `delay:` (>= 5 min) of `wait_for_trigger:` gaan verloren bij een HA-herstart. Overweeg `timer.*` (`restore: true`).\n\n{items}"
+    },
+    "rule_rst_02": {
+      "title": "RST_02: {count} hardware-controller(s) zonder herstart-reconciliatie",
+      "description": "Deze hardware-automatiseringen hebben geen `homeassistant: start` of `time_pattern` trigger om na een herstart de juiste stand te herstellen.\n\n{items}"
+    },
+    "rule_run_01": {
+      "title": "RUN_01: {count} automatisering(en) onverwacht getriggerd direct na herstart",
+      "description": "Live gedetecteerd na opstarten: deze automatiseringen hebben geen `homeassistant: start` trigger maar gingen toch af binnen het opstartvenster.\n\n{items}"
+    },
+    "rule_run_02": {
+      "title": "RUN_02: {count} gebruikte entiteit(en) nog steeds unavailable na herstart",
+      "description": "Deze entiteiten worden gebruikt in automatiseringen maar bleven `unavailable` of `unknown` na het opstarten van Home Assistant.\n\n{items}"
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configure HA Resilience Guard",
+        "description": "Continuously audit Home Assistant automations, template sensors, and post-restart runtime behavior for unavailable/restart fragility.",
+        "data": {
+          "repair_mode": "Repairs mode",
+          "startup_delay": "Post-restart runtime check delay (seconds)",
+          "scan_interval_hours": "Periodic audit interval (hours)",
+          "ignore_entities": "Ignored entities (comma-separated)"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "HA Resilience Guard is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HA Resilience Guard Options",
+        "data": {
+          "repair_mode": "Repairs mode",
+          "startup_delay": "Post-restart runtime check delay (seconds)",
+          "scan_interval_hours": "Periodic audit interval (hours)",
+          "ignore_entities": "Ignored entities (comma-separated)"
+        }
+      }
+    }
+  },
+  "issues": {
+    "rule_tpl_01": {
+      "title": "TPL_01: {count} template sensor(s) with state_class missing availability",
+      "description": "Template sensors with `state_class` but no `availability:` can emit phantom `0.0` spikes in History/Energy during reloads or restarts.\n\n{items}"
+    },
+    "rule_tpl_02": {
+      "title": "TPL_02: {count} active template binary_sensor(s) missing availability",
+      "description": "These template binary sensors are referenced in automations but have no `availability:`, so they may briefly evaluate to `off` on startup and trigger false `off -> on` events.\n\n{items}"
+    },
+    "rule_tpl_03": {
+      "title": "TPL_03: {count} template sensor(s) using float(0)/int(0) without availability",
+      "description": "These template sensors fall back to `0` when upstream entities are unavailable.\n\n{items}"
+    },
+    "rule_aut_01": {
+      "title": "AUT_01: {count} automation(s) missing unavailable/unknown trigger guard",
+      "description": "These automations have `state` triggers without `from:` or `not_from: ['unavailable', 'unknown']`, risking phantom triggers after reloads or restarts.\n\n{items}"
+    },
+    "rule_aut_02": {
+      "title": "AUT_02: {count} notification automation(s) vulnerable to startup false positives",
+      "description": "These notification automations trigger on `off -> on` or `on -> off` without verifying minimum prior duration or HA uptime.\n\n{items}"
+    },
+    "rule_aut_03": {
+      "title": "AUT_03: {count} hardware automation(s) with unguarded choose/default",
+      "description": "These hardware automations have a `choose:` + `default:` branch without checking that critical sensors are not `unavailable`/`unknown`.\n\n{items}"
+    },
+    "rule_rst_01": {
+      "title": "RST_01: {count} automation(s) using long delay or wait_for_trigger",
+      "description": "Long `delay:` (>= 5 min) or `wait_for_trigger:` blocks are cancelled on Home Assistant restarts. Consider `timer.*` (`restore: true`).\n\n{items}"
+    },
+    "rule_rst_02": {
+      "title": "RST_02: {count} hardware controller(s) missing restart reconciliation",
+      "description": "These hardware automations lack a `homeassistant: start` or `time_pattern` trigger to reconcile state after a restart.\n\n{items}"
+    },
+    "rule_run_01": {
+      "title": "RUN_01: {count} automation(s) fired unexpectedly right after restart",
+      "description": "Detected live after startup: these automations have no `homeassistant: start` trigger yet fired during the startup window.\n\n{items}"
+    },
+    "rule_run_02": {
+      "title": "RUN_02: {count} referenced entity/entities still unavailable after restart",
+      "description": "These entities are referenced in automations but remained `unavailable` or `unknown` after Home Assistant started.\n\n{items}"
+    }
+  }
+}

@@ -1,0 +1,3 @@
+run_audit:
+  name: Run Resilience Audit
+  description: Immediately scan automations, templates, and live runtime state and refresh Repairs.
