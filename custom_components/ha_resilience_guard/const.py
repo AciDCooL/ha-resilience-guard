@@ -2,7 +2,7 @@
 
 DOMAIN = "ha_resilience_guard"
 NAME = "HA Resilience Guard"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 CONF_REPAIR_MODE = "repair_mode"
 CONF_STARTUP_DELAY = "startup_delay"

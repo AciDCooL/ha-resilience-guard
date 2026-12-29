@@ -81,12 +81,21 @@ class ResilienceGuardCoordinator(DataUpdateCoordinator[AuditReport]):
         return {x.strip() for x in raw.replace("\n", ",").split(",") if x.strip()}
 
     async def _async_update_data(self) -> AuditReport:
-        """Run static scan in executor, merge runtime findings, and sync Repairs."""
+        """Run static scan in executor, merge live runtime findings, and sync Repairs."""
         config_dir = self.hass.config.config_dir
         report: AuditReport = await self.hass.async_add_executor_job(
             scan_config_dir, config_dir, self.extra_ignore_entities
         )
+        # Auto-prune RUN_02 findings whose entities have since recovered
         if self._runtime_findings:
+            pruned: list[AuditFinding] = []
+            for f in self._runtime_findings:
+                if f.rule_id == "RUN_02":
+                    st = self.hass.states.get(f.item_id)
+                    if st is None or st.state not in ("unavailable", "unknown"):
+                        continue
+                pruned.append(f)
+            self._runtime_findings = pruned
             report.findings.extend(self._runtime_findings)
         self._sync_repairs(report)
         return report
