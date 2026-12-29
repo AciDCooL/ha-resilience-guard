@@ -444,6 +444,9 @@ def scan_config_dir(
             cond_text = _conditions_text(auto)
 
             has_start_or_periodic = False
+            all_state_triggers_guarded = True
+            has_physical_motion_trigger = False
+            has_state_trigger = False
             aut01_entities: list[str] = []
             aut02_entities: list[str] = []
 
@@ -460,13 +463,21 @@ def scan_config_dir(
                     has_start_or_periodic = True
 
                 if plat == "state":
+                    has_state_trigger = True
                     entities = [str(e) for e in _as_list(trig.get("entity_id")) if e]
                     nf = {str(x) for x in _as_list(trig.get("not_from"))}
                     fr = trig.get("from")
                     to = trig.get("to")
 
+                    if any(
+                        any(k in e.lower() for k in ("motion", "pir", "occupancy", "beweging", "door", "deur", "button", "knop"))
+                        for e in entities
+                    ):
+                        has_physical_motion_trigger = True
+
                     non_input = [e for e in entities if not e.startswith("input_")]
                     if non_input and fr is None and not ({"unavailable", "unknown"} <= nf):
+                        all_state_triggers_guarded = False
                         if "trigger.from_state" not in cond_text or "unavailable" not in cond_text:
                             aut01_entities.extend(non_input)
 
@@ -481,6 +492,13 @@ def scan_config_dir(
                         )
                         if not has_startup_guard:
                             aut02_entities.extend(non_input)
+
+            # Exclude physical motion/door/button automations or fully guarded non-notify automations from RUN_01 noise
+            if (has_physical_motion_trigger and not has_notify) or (
+                has_state_trigger and all_state_triggers_guarded and not has_notify
+            ):
+                report.automations_with_start_trigger.add(aid)
+                report.automations_with_start_trigger.add(_slugify(alias))
 
             # AUT_01
             if aut01_entities and not _is_ignored("AUT_01", aid, inline_ignores, global_ignores):
