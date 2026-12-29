@@ -252,10 +252,11 @@ def _is_ignored(
     return rule_id in item_rules or "ALL" in item_rules
 
 
-def _discover_yaml_files(config_dir: str) -> tuple[list[str], list[str]]:
-    """Discover automation and template YAML files under config_dir."""
+def _discover_yaml_files(config_dir: str) -> tuple[list[str], list[str], list[str]]:
+    """Discover automation, template, and package YAML files under config_dir."""
     auto_files: list[str] = []
     tmpl_files: list[str] = []
+    pkg_files: list[str] = []
 
     def _valid(path: str) -> bool:
         base = os.path.basename(path)
@@ -288,7 +289,35 @@ def _discover_yaml_files(config_dir: str) -> tuple[list[str], list[str]]:
             if _valid(p) and p not in tmpl_files:
                 tmpl_files.append(p)
 
-    return auto_files, tmpl_files
+    for pattern in (
+        os.path.join(config_dir, "configurations", "packages", "**", "*.yaml"),
+        os.path.join(config_dir, "packages", "**", "*.yaml"),
+    ):
+        for p in sorted(glob.glob(pattern, recursive=True)):
+            if _valid(p) and p not in pkg_files:
+                pkg_files.append(p)
+
+    return auto_files, tmpl_files, pkg_files
+
+
+def _extract_package_sections(data: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Extract automation lists and template blocks from a Home Assistant package dict."""
+    autos: list[dict[str, Any]] = []
+    tmpls: list[dict[str, Any]] = []
+    if not isinstance(data, dict):
+        return autos, tmpls
+
+    def _collect(mapping: dict[str, Any]) -> None:
+        for key, val in mapping.items():
+            if key == "automation" or key.startswith("automation "):
+                autos.extend(a for a in _as_list(val) if isinstance(a, dict))
+            elif key == "template" or key.startswith("template "):
+                tmpls.extend(t for t in _as_list(val) if isinstance(t, dict))
+            elif isinstance(val, dict):
+                _collect(val)
+
+    _collect(data)
+    return autos, tmpls
 
 
 def _walk_actions(actions: Any) -> list[dict[str, Any]]:
@@ -340,12 +369,15 @@ def scan_config_dir(
     """Run all static resilience rules against a Home Assistant config directory."""
     report = AuditReport(generated_at=datetime.now(timezone.utc).isoformat())
     global_ignores = _load_ignore_config(config_dir, extra_ignore_entities)
-    auto_files, tmpl_files = _discover_yaml_files(config_dir)
+    auto_files, tmpl_files, pkg_files = _discover_yaml_files(config_dir)
 
     # Track binary_sensors referenced in automations so TPL_02 focuses on active ones
     referenced_binary_sensors: set[str] = set()
 
-    # Pass 1: Scan automations
+    # Collect (rel_file, inline_ignores, automations_list) from both automation files and packages
+    auto_sources: list[tuple[str, dict[str, set[str]], list[dict[str, Any]]]] = []
+    tmpl_sources: list[tuple[str, dict[str, set[str]], list[dict[str, Any]]]] = []
+
     for fpath in auto_files:
         rel_file = os.path.relpath(fpath, config_dir)
         inline_ignores = _collect_inline_ignores(fpath)
@@ -355,24 +387,59 @@ def scan_config_dir(
                 data = yaml.load(raw_text, Loader=_HASafeLoader) or []
         except Exception:
             continue
-        if not isinstance(data, list):
+        if isinstance(data, list):
+            for m in ENTITY_REF_RE.finditer(raw_text):
+                ent = m.group(1)
+                report.referenced_entities.add(ent)
+                if ent.startswith("binary_sensor."):
+                    referenced_binary_sensors.add(ent)
+            auto_sources.append((rel_file, inline_ignores, [a for a in data if isinstance(a, dict)]))
+
+    for fpath in tmpl_files:
+        rel_file = os.path.relpath(fpath, config_dir)
+        inline_ignores = _collect_inline_ignores(fpath)
+        try:
+            with open(fpath, encoding="utf-8") as fh:
+                data = yaml.load(fh, Loader=_HASafeLoader) or []
+        except Exception:
             continue
+        if isinstance(data, list):
+            tmpl_sources.append((rel_file, inline_ignores, [b for b in data if isinstance(b, dict)]))
 
-        for m in ENTITY_REF_RE.finditer(raw_text):
-            ent = m.group(1)
-            report.referenced_entities.add(ent)
-            if ent.startswith("binary_sensor."):
-                referenced_binary_sensors.add(ent)
+    for fpath in pkg_files:
+        rel_file = os.path.relpath(fpath, config_dir)
+        inline_ignores = _collect_inline_ignores(fpath)
+        try:
+            with open(fpath, encoding="utf-8") as fh:
+                raw_text = fh.read()
+                data = yaml.load(raw_text, Loader=_HASafeLoader) or {}
+        except Exception:
+            continue
+        pkg_autos, pkg_tmpls = _extract_package_sections(data)
+        if pkg_autos:
+            for m in ENTITY_REF_RE.finditer(raw_text):
+                ent = m.group(1)
+                report.referenced_entities.add(ent)
+                if ent.startswith("binary_sensor."):
+                    referenced_binary_sensors.add(ent)
+            auto_sources.append((rel_file, inline_ignores, pkg_autos))
+        if pkg_tmpls:
+            tmpl_sources.append((rel_file, inline_ignores, pkg_tmpls))
 
+    # Pass 1: Scan automations
+    for rel_file, inline_ignores, data in auto_sources:
         for auto in data:
-            if not isinstance(auto, dict):
-                continue
             report.scanned_automations += 1
             aid = str(auto.get("id") or auto.get("alias") or "unnamed")
             alias = str(auto.get("alias") or aid)
+            # Blueprints frequently register internal homeassistant:start triggers
+            if "use_blueprint" in auto:
+                report.automations_with_start_trigger.add(aid)
+                report.automations_with_start_trigger.add(_slugify(alias))
+                continue
             triggers = _as_list(auto.get("trigger") or auto.get("triggers"))
             flat_actions = _walk_actions(auto.get("action") or auto.get("actions"))
-            is_hw = _is_hardware_automation(os.path.basename(fpath), auto, flat_actions)
+            is_hw = _is_hardware_automation(os.path.basename(rel_file), auto, flat_actions)
             has_notify = _has_notify_action(flat_actions)
             cond_text = _conditions_text(auto)
 
@@ -384,8 +451,9 @@ def scan_config_dir(
                 if not isinstance(trig, dict):
                     continue
                 plat = str(trig.get("platform") or trig.get("trigger") or "")
-                if plat == "homeassistant" and trig.get("event") == "start":
-                    has_start_or_periodic = True
+                if (plat == "homeassistant" and trig.get("event") == "start") or plat == "event":
+                    if plat == "homeassistant":
+                        has_start_or_periodic = True
                     report.automations_with_start_trigger.add(aid)
                     report.automations_with_start_trigger.add(_slugify(alias))
                 if plat == "time_pattern":
@@ -513,17 +581,7 @@ def scan_config_dir(
                 )
 
     # Pass 2: Scan template sensors and binary_sensors
-    for fpath in tmpl_files:
-        rel_file = os.path.relpath(fpath, config_dir)
-        inline_ignores = _collect_inline_ignores(fpath)
-        try:
-            with open(fpath, encoding="utf-8") as fh:
-                data = yaml.load(fh, Loader=_HASafeLoader) or []
-        except Exception:
-            continue
-        if not isinstance(data, list):
-            continue
-
+    for rel_file, inline_ignores, data in tmpl_sources:
         for blk in data:
             if not isinstance(blk, dict):
                 continue
