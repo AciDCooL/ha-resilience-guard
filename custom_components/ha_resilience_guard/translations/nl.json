@@ -31,43 +31,43 @@
   },
   "issues": {
     "rule_tpl_01": {
-      "title": "TPL_01: {count} template-sensor(en) met state_class zonder availability",
+      "title": "Template-sensoren zonder beschikbaarheidscheck ({count}×) — risico op 0-pieken",
       "description": "Template-sensoren met `state_class` maar zonder `availability:` kunnen bij herstarts/reloads valse `0.0`-pieken in History of het Energy Dashboard veroorzaken.\n\n{items}"
     },
     "rule_tpl_02": {
-      "title": "TPL_02: {count} gebruikte template binary_sensor(en) zonder availability",
+      "title": "Binary sensors zonder beschikbaarheidscheck ({count}×) — risico op valse startmeldingen",
       "description": "Deze template binary_sensors worden in automatiseringen gebruikt maar hebben geen `availability:`, waardoor ze bij opstarten kort `off` worden en een valse `off -> on` trigger kunnen afvuren.\n\n{items}"
     },
     "rule_tpl_03": {
-      "title": "TPL_03: {count} template-sensor(en) met float(0)/int(0) zonder availability",
+      "title": "Template-sensoren met onbeschermde float(0)/int(0) ({count}×)",
       "description": "Deze template-sensoren vallen stil terug op `0` wanneer bron-entiteiten `unavailable` zijn.\n\n{items}"
     },
     "rule_aut_01": {
-      "title": "AUT_01: {count} automatisering(en) zonder unavailable/unknown trigger-guard",
+      "title": "Automatiseringen zonder unavailable-beveiliging ({count}×)",
       "description": "Deze automatiseringen hebben `state`-triggers zonder `from:` of `not_from: ['unavailable', 'unknown']`, wat fantoom-triggers bij reloads/herstarts kan geven.\n\n{items}"
     },
     "rule_aut_02": {
-      "title": "AUT_02: {count} meldings-automatisering(en) gevoelig voor valse herstartmeldingen",
+      "title": "Meldings-automatiseringen gevoelig voor herstartmeldingen ({count}×)",
       "description": "Deze meldings-automatiseringen triggeren op `off -> on` of `on -> off` zonder controle op minimale voorafgaande duur of HA-uptime.\n\n{items}"
     },
     "rule_aut_03": {
-      "title": "AUT_03: {count} hardware-automatisering(en) met onbeschermde choose/default",
+      "title": "Hardware-automatiseringen met onbeschermde fallback ({count}×)",
       "description": "Deze hardware-automatiseringen hebben een `choose:` + `default:` tak zonder conditie-check dat kritieke sensoren niet `unavailable`/`unknown` zijn.\n\n{items}"
     },
     "rule_rst_01": {
-      "title": "RST_01: {count} automatisering(en) met lange delay of wait_for_trigger",
+      "title": "Automatiseringen met lange wachttijd die verloren gaat bij herstart ({count}×)",
       "description": "Lange `delay:` (>= 5 min) of `wait_for_trigger:` gaan verloren bij een HA-herstart. Overweeg `timer.*` (`restore: true`).\n\n{items}"
     },
     "rule_rst_02": {
-      "title": "RST_02: {count} hardware-controller(s) zonder herstart-reconciliatie",
+      "title": "Hardware-controllers zonder herstart-herstel ({count}×)",
       "description": "Deze hardware-automatiseringen hebben geen `homeassistant: start` of `time_pattern` trigger om na een herstart de juiste stand te herstellen.\n\n{items}"
     },
     "rule_run_01": {
-      "title": "RUN_01: {count} automatisering(en) onverwacht getriggerd direct na herstart",
+      "title": "Automatiseringen onverwacht afgegaan direct na herstart ({count}×)",
       "description": "Live gedetecteerd na opstarten: deze automatiseringen hebben geen `homeassistant: start` trigger maar gingen toch af binnen het opstartvenster.\n\n{items}"
     },
     "rule_run_02": {
-      "title": "RUN_02: {count} gebruikte entiteit(en) nog steeds unavailable na herstart",
+      "title": "Entiteiten nog steeds onbereikbaar na herstart ({count}×)",
       "description": "Deze entiteiten worden gebruikt in automatiseringen maar bleven `unavailable` of `unknown` na het opstarten van Home Assistant.\n\n{items}"
     }
   }
